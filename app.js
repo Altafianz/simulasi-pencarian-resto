@@ -2,7 +2,7 @@
 // UI, ANIMASI, DAN BENCHMARK
 //
 // File ini mengatur tampilan dan interaksi. Logika algoritma berada di
-// script.js, sedangkan render peta kartun berada di peta.js.
+// algoritma.js, sedangkan render peta kartun berada di peta.js.
 // ============================================================================
 
 const $ = (id) => document.getElementById(id);
@@ -83,29 +83,23 @@ function perbaruiBanding() {
   if (!hasilAwal || !hasilOptimasi) return;
 
   const sama = hasilSama(hasilAwal, hasilOptimasi);
-  const cekA = hasilAwal.cekTetangga;
-  const cekB = hasilOptimasi.cekTetangga;
-  const hemat = cekA > 0 ? (1 - cekB / cekA) * 100 : 0;
 
   let teks = `<b>Hasil ${sama ? "identik" : "berbeda"}</b> pada kedua algoritma. `;
 
-  if (hemat > 0.5) {
-    teks += `Pengecekan tetangga ${hemat.toFixed(0)}% lebih sedikit.`;
-  } else {
-    teks +=
-      "Pengecekan tetangga belum lebih sedikit — tambah jumlah konsumen.";
+  if (waktuAwal > 0 && waktuOptimasi > 0) {
+    const rasio = waktuAwal / waktuOptimasi;
+    if (rasio >= 1.05) {
+      teks += `Binary heap ±${rasio.toFixed(1)}× lebih cepat.`;
+    } else {
+      teks += `Waktu proses: ${formatMs(waktuAwal)} ms vs ${formatMs(
+        waktuOptimasi,
+      )} ms.`;
+    }
   }
 
   const takTerjangkau = hasilOptimasi.hasil.filter((h) => h.resto < 0).length;
   if (takTerjangkau > 0) {
     teks += ` <b>${takTerjangkau} konsumen tidak punya rute</b> karena hambatan.`;
-  }
-
-  if (waktuAwal > 0 && waktuOptimasi > 0) {
-    const rasio = waktuAwal / waktuOptimasi;
-    if (rasio >= 1.05) {
-      teks += ` Waktu proses ±${rasio.toFixed(1)}× lebih cepat.`;
-    }
   }
 
   $("banding").innerHTML = teks;
@@ -135,9 +129,9 @@ function hitungDanTampilkan() {
     hambatanNode,
   );
   const t1 = performance.now();
-  const sesudah = dijkstraMultiSource(
+  const sesudah = dijkstraOptimisasi(
     peta,
-    daftarResto,
+    penandaResto,
     daftarKonsumen,
     hambatanSisi,
     hambatanNode,
@@ -285,8 +279,8 @@ function mulaiAnimasi(jenis, prefix, hasil, waktu) {
         `(${total}× Dijkstra)...`;
     } else {
       $("statusText").textContent =
-        `Optimisasi: ${jumlahSelesai}/${total} konsumen terlayani ` +
-        "(1× Dijkstra)...";
+        `Optimisasi: ${jumlahSelesai}/${total} konsumen ` +
+        `(${total}× Dijkstra)...`;
     }
 
     if (t < 1) {
@@ -315,7 +309,7 @@ function mulaiAnimasi(jenis, prefix, hasil, waktu) {
         `Dijkstra (${formatMs(waktuAkhir)} ms).${infoHambatan}`;
     } else {
       $("statusText").textContent =
-        `Selesai — ${terlayani}/${total} konsumen dilayani dengan 1× ` +
+        `Selesai — ${terlayani}/${total} konsumen dilayani dengan ${total}× ` +
         `Dijkstra (${formatMs(waktuAkhir)} ms).${infoHambatan}`;
     }
 
@@ -358,9 +352,9 @@ function putarSimulasi(jenis) {
     mulaiAnimasi("awal", "Awal", hasil, waktu);
   } else {
     const t0 = performance.now();
-    const hasil = dijkstraMultiSource(
+    const hasil = dijkstraOptimisasi(
       peta,
-      daftarResto,
+      penandaResto,
       daftarKonsumen,
       hambatanSisi,
       hambatanNode,
@@ -376,48 +370,325 @@ function putarSimulasi(jenis) {
 }
 
 // ---------------------------------------------------------------------------
-// BENCHMARK GRAF BESAR (10.000 node)
+// BENCHMARK GRAF BESAR
 // ---------------------------------------------------------------------------
-function jalankanBenchmark() {
-  $("out").textContent = "Menjalankan...";
-  $("bench").disabled = true;
 
-  // setTimeout agar tulisan "Menjalankan..." sempat tampil dulu
-  setTimeout(() => {
-    const petaBesar = buatPeta(100); // 100 x 100 = 10.000 node
-    const restoBesar = pilihAcak(petaBesar.V, 50);
-    const penandaBesar = buatPenanda(petaBesar.V, restoBesar);
+function median(nilai) {
+  if (nilai.length === 0) return 0;
 
-    let tabel = `
-      <table>
-        <tr>
-          <th>Konsumen</th>
-          <th>Awal (ms)</th>
-          <th>Optimasi (ms)</th>
-          <th>Sama</th>
-        </tr>`;
+  const urut = [...nilai].sort((a, b) => a - b);
+  const tengah = Math.floor(urut.length / 2);
 
-    for (const jumlah of [10, 100, 1000, 3000]) {
-      const konsumen = pilihAcak(petaBesar.V, jumlah, penandaBesar);
+  return urut.length % 2 === 0
+    ? (urut[tengah - 1] + urut[tengah]) / 2
+    : urut[tengah];
+}
 
+function tungguLukis() {
+  // Beri kesempatan browser mengecat progres sebelum proses sinkron berikutnya.
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function ringkasGraf(hasilGraf) {
+  return {
+    waktuAwal: median(hasilGraf.map((h) => h.waktuAwal)),
+    waktuOpt: median(hasilGraf.map((h) => h.waktuOpt)),
+    scanMin: median(hasilGraf.map((h) => h.scanMin)),
+    popHeap: median(hasilGraf.map((h) => h.popHeap)),
+    cekAwal: median(hasilGraf.map((h) => h.cekAwal)),
+    cekOpt: median(hasilGraf.map((h) => h.cekOpt)),
+    sama: hasilGraf.every((h) => h.sama),
+  };
+}
+
+async function ukurSatuGraf(n, r, k, indeksGraf, label, out) {
+  // Graf dan pemilihan resto/konsumen memakai PRNG ber-seed supaya kedua
+  // algoritma selalu menerima kasus yang persis sama.
+  const acak = buatAcakBerSeed(1000 + indeksGraf);
+  const petaUji = buatPeta(n, acak);
+  const resto = pilihAcak(petaUji.V, r, null, acak);
+  const penanda = buatPenanda(petaUji.V, resto);
+  const konsumen = pilihAcak(petaUji.V, k, penanda, acak);
+
+  const waktuAwalGraf = [];
+  const waktuOptGraf = [];
+  const waktuAwalPemanasan = [];
+  const waktuOptPemanasan = [];
+  let hasilAwalGraf = null;
+  let hasilOptGraf = null;
+
+  const jumlahWarmup = 2;
+  const jumlahUlang = 7;
+  const totalRonde = jumlahWarmup + jumlahUlang;
+
+  // Satu "ronde" menjalankan algoritma beberapa kali bila waktunya terlalu
+  // kecil untuk resolusi performance.now(). Hasilnya tetap waktu per eksekusi.
+  async function jalankanRonde(ronde, jumlahEksekusi, kumpulkan) {
+    out.textContent =
+      `${label} — graf ${indeksGraf + 1}/5, ronde ${ronde + 1}/` +
+      `${totalRonde}...`;
+    await tungguLukis();
+
+    // Urutan dibalik tiap ronde agar bias pemanasan/JIT tidak selalu
+    // menguntungkan algoritma yang dijalankan lebih dulu.
+    const awalDulu = ronde % 2 === 0;
+    let waktuAwalRonde = 0;
+    let waktuOptRonde = 0;
+
+    if (awalDulu) {
       const t0 = performance.now();
-      const a = dijkstraPerKonsumen(petaBesar, penandaBesar, konsumen);
-      const t1 = performance.now();
-      const b = dijkstraMultiSource(petaBesar, restoBesar, konsumen);
-      const t2 = performance.now();
+      for (let i = 0; i < jumlahEksekusi; i++) {
+        hasilAwalGraf = dijkstraPerKonsumen(petaUji, penanda, konsumen);
+      }
+      waktuAwalRonde = (performance.now() - t0) / jumlahEksekusi;
 
-      tabel += `
-        <tr>
-          <td>${jumlah.toLocaleString("id-ID")}</td>
-          <td>${(t1 - t0).toFixed(1)}</td>
-          <td>${(t2 - t1).toFixed(1)}</td>
-          <td>${hasilSama(a, b) ? "ya" : "tidak"}</td>
-        </tr>`;
+      const t1 = performance.now();
+      for (let i = 0; i < jumlahEksekusi; i++) {
+        hasilOptGraf = dijkstraOptimisasi(petaUji, penanda, konsumen);
+      }
+      waktuOptRonde = (performance.now() - t1) / jumlahEksekusi;
+    } else {
+      const t0 = performance.now();
+      for (let i = 0; i < jumlahEksekusi; i++) {
+        hasilOptGraf = dijkstraOptimisasi(petaUji, penanda, konsumen);
+      }
+      waktuOptRonde = (performance.now() - t0) / jumlahEksekusi;
+
+      const t1 = performance.now();
+      for (let i = 0; i < jumlahEksekusi; i++) {
+        hasilAwalGraf = dijkstraPerKonsumen(petaUji, penanda, konsumen);
+      }
+      waktuAwalRonde = (performance.now() - t1) / jumlahEksekusi;
     }
 
-    $("out").innerHTML = tabel + "</table>";
-    $("bench").disabled = false;
-  }, 30);
+    if (kumpulkan) {
+      waktuAwalGraf.push(waktuAwalRonde);
+      waktuOptGraf.push(waktuOptRonde);
+    } else {
+      waktuAwalPemanasan.push(waktuAwalRonde);
+      waktuOptPemanasan.push(waktuOptRonde);
+    }
+  }
+
+  // Dua ronde pertama hanya pemanasan dan dibuang.
+  for (let ronde = 0; ronde < jumlahWarmup; ronde++) {
+    await jalankanRonde(ronde, 1, false);
+  }
+
+  // Perkirakan biaya satu eksekusi dari pemanasan, lalu pilih ukuran batch
+  // supaya tiap ronde cukup lama diukur tanpa membuat graf besar lambat.
+  const perkiraanWaktu = Math.max(
+    0.02,
+    median([...waktuAwalPemanasan, ...waktuOptPemanasan]),
+  );
+  const jumlahEksekusi = Math.min(
+    100,
+    Math.max(1, Math.ceil(2 / perkiraanWaktu)),
+  );
+
+  for (let ronde = jumlahWarmup; ronde < totalRonde; ronde++) {
+    await jalankanRonde(ronde, jumlahEksekusi, true);
+  }
+
+  return {
+    waktuAwal: median(waktuAwalGraf),
+    waktuOpt: median(waktuOptGraf),
+    scanMin: hasilAwalGraf.scanMin,
+    popHeap: hasilOptGraf.popHeap,
+    cekAwal: hasilAwalGraf.cekTetangga,
+    cekOpt: hasilOptGraf.cekTetangga,
+    sama: hasilSama(hasilAwalGraf, hasilOptGraf),
+  };
+}
+
+async function jalankanBenchmark() {
+  const tombol = $("bench");
+  const out = $("out");
+
+  tombol.disabled = true;
+  out.textContent = "Menyiapkan benchmark...";
+  await tungguLukis();
+
+  try {
+    // ---------------------------- TABEL A ----------------------------
+    const tabelA = [];
+    const rincianA = [];
+    const daftarN = [10, 20, 30, 40, 50, 70];
+
+    for (let i = 0; i < daftarN.length; i++) {
+      const n = daftarN[i];
+      const label = `Tabel A (${i + 1}/${daftarN.length}) n=${n}`;
+      const hasilGraf = [];
+
+      for (let g = 0; g < 5; g++) {
+        const hasil = await ukurSatuGraf(n, 5, 10, g, label, out);
+        hasilGraf.push(hasil);
+        rincianA.push({
+          Tabel: "A",
+          V: n * n,
+          Graf: g + 1,
+          "awal (ms)": Number(hasil.waktuAwal.toFixed(3)),
+          "opt (ms)": Number(hasil.waktuOpt.toFixed(3)),
+          scanMin: hasil.scanMin,
+          popHeap: hasil.popHeap,
+          Sama: hasil.sama ? "ya" : "tidak",
+        });
+      }
+
+      const ringkas = ringkasGraf(hasilGraf);
+      tabelA.push({
+        V: n * n,
+        awal: ringkas.waktuAwal,
+        optimisasi: ringkas.waktuOpt,
+        rasio:
+          ringkas.waktuOpt > 0 ? ringkas.waktuAwal / ringkas.waktuOpt : Infinity,
+        scanMin: ringkas.scanMin,
+        popHeap: ringkas.popHeap,
+      });
+    }
+
+    // ---------------------------- TABEL B ----------------------------
+    const tabelB = [];
+    const rincianB = [];
+    const daftarK = [1, 5, 10, 20, 50, 100];
+
+    for (let i = 0; i < daftarK.length; i++) {
+      const k = daftarK[i];
+      const label = `Tabel B (${i + 1}/${daftarK.length}) K=${k}`;
+      const hasilGraf = [];
+
+      for (let g = 0; g < 5; g++) {
+        const hasil = await ukurSatuGraf(50, 50, k, g, label, out);
+        hasilGraf.push(hasil);
+        rincianB.push({
+          Tabel: "B",
+          K: k,
+          Graf: g + 1,
+          "awal (ms)": Number(hasil.waktuAwal.toFixed(3)),
+          "opt (ms)": Number(hasil.waktuOpt.toFixed(3)),
+          "cek awal": hasil.cekAwal,
+          "cek opt": hasil.cekOpt,
+          Sama: hasil.sama ? "ya" : "tidak",
+        });
+      }
+
+      const ringkas = ringkasGraf(hasilGraf);
+      tabelB.push({
+        K: k,
+        awal: ringkas.waktuAwal,
+        optimisasi: ringkas.waktuOpt,
+        rasio:
+          ringkas.waktuOpt > 0 ? ringkas.waktuAwal / ringkas.waktuOpt : Infinity,
+        cekAwal: ringkas.cekAwal,
+        cekOpt: ringkas.cekOpt,
+        sama: ringkas.sama,
+      });
+    }
+
+    // ---------------------------- TAMPILAN ----------------------------
+    const barisA = tabelA
+      .map(
+        (r) => `
+          <tr>
+            <td>${r.V.toLocaleString("id-ID")}</td>
+            <td>${formatMs(r.awal)}</td>
+            <td>${formatMs(r.optimisasi)}</td>
+            <td>${
+              Number.isFinite(r.rasio) ? `${r.rasio.toFixed(2)}×` : "–"
+            }</td>
+            <td>${r.scanMin.toLocaleString("id-ID")}</td>
+            <td>${r.popHeap.toLocaleString("id-ID")}</td>
+          </tr>`,
+      )
+      .join("");
+
+    const barisB = tabelB
+      .map(
+        (r) => `
+          <tr>
+            <td>${r.K.toLocaleString("id-ID")}</td>
+            <td>${formatMs(r.awal)}</td>
+            <td>${formatMs(r.optimisasi)}</td>
+            <td>${
+              Number.isFinite(r.rasio) ? `${r.rasio.toFixed(2)}×` : "–"
+            }</td>
+            <td>${r.cekAwal.toLocaleString("id-ID")}</td>
+            <td>${r.cekOpt.toLocaleString("id-ID")}</td>
+            <td>${r.sama ? "ya" : "tidak"}</td>
+          </tr>`,
+      )
+      .join("");
+
+    out.innerHTML = `
+      <p><b>Tabel A — pengaruh V (R=5, K=10)</b></p>
+      <table>
+        <tr>
+          <th>V</th>
+          <th>Awal (ms)</th>
+          <th>Optimisasi (ms)</th>
+          <th>Rasio awal/opt</th>
+          <th>scanMin</th>
+          <th>popHeap</th>
+        </tr>
+        ${barisA}
+      </table>
+
+      <p><b>Tabel B — pengaruh K (n=50, V=2.500, R=50)</b></p>
+      <table>
+        <tr>
+          <th>K</th>
+          <th>Awal (ms)</th>
+          <th>Optimisasi (ms)</th>
+          <th>Rasio</th>
+          <th>Cek tetangga awal</th>
+          <th>Cek tetangga opt</th>
+          <th>Sama</th>
+        </tr>
+        ${barisB}
+      </table>
+
+      <p>
+        Waktu = median 7 ulangan pada 5 graf ber-seed. Pada graf kecil, tiap
+        ulangan dibatch agar presisi timer. Animasi tidak dihitung.
+      </p>
+    `;
+
+    console.table(
+      tabelA.map((r) => ({
+        V: r.V,
+        "awal (ms)": Number(r.awal.toFixed(3)),
+        "optimisasi (ms)": Number(r.optimisasi.toFixed(3)),
+        "rasio awal/opt": Number.isFinite(r.rasio)
+          ? Number(r.rasio.toFixed(2))
+          : null,
+        scanMin: r.scanMin,
+        popHeap: r.popHeap,
+      })),
+    );
+
+    console.table(
+      tabelB.map((r) => ({
+        K: r.K,
+        "awal (ms)": Number(r.awal.toFixed(3)),
+        "optimisasi (ms)": Number(r.optimisasi.toFixed(3)),
+        "rasio awal/opt": Number.isFinite(r.rasio)
+          ? Number(r.rasio.toFixed(2))
+          : null,
+        "cek awal": r.cekAwal,
+        "cek opt": r.cekOpt,
+        Sama: r.sama ? "ya" : "tidak",
+      })),
+    );
+
+    // Rincian per graf, bukan hanya nilai agregat.
+    console.table(rincianA);
+    console.table(rincianB);
+  } catch (err) {
+    out.textContent = `Benchmark gagal: ${err.message}`;
+    console.error(err);
+  } finally {
+    tombol.disabled = false;
+  }
 }
 
 // ---------------------------------------------------------------------------

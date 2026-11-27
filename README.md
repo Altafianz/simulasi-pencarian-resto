@@ -4,12 +4,19 @@ Aplikasi berbasis web untuk membandingkan efisiensi pencarian restoran terdekat 
 
 ## Algoritma
 
-Aplikasi membandingkan dua pendekatan:
+Aplikasi membandingkan dua versi Dijkstra pada graf berbobot dengan adjacency
+list:
 
-- **Baseline:** Dijkstra dijalankan secara terpisah untuk setiap konsumen dengan Early Exit.
-- **Optimized:** Multi-Source Dijkstra, yaitu seluruh restoran dijadikan titik awal dalam satu kali proses pencarian.
+- **Awal — Dijkstra array:** Dijkstra dijalankan terpisah untuk setiap
+  konsumen. Node berjarak minimum dipilih dengan scan linear seluruh array,
+  sehingga satu pencarian membutuhkan `O(V²)` dan totalnya `O(K × V²)`.
+- **Optimisasi — Dijkstra binary heap:** Dijkstra tetap dijalankan untuk setiap
+  konsumen, tetapi pemilihan minimum memakai binary min-heap dengan lazy
+  deletion. Satu pencarian membutuhkan `O((V + E) log V)` dan totalnya
+  `O(K × (V + E) log V)`.
 
-Keduanya menggunakan graf berbobot, adjacency list, dan Min-Heap.
+Keduanya memakai early exit saat resto terdekat ditemukan dan mendukung
+hambatan dinamis tanpa mengubah graf asli.
 
 ## Fitur
 
@@ -21,7 +28,8 @@ Keduanya menggunakan graf berbobot, adjacency list, dan Min-Heap.
 - Rute kedua algoritma langsung dihitung ulang setelah hambatan berubah, termasuk saat animasi sedang berjalan.
 - Tombol Reset Hambatan untuk membuka semua hambatan tanpa mengubah data konsumen/restoran.
 - Perbandingan waktu eksekusi kedua algoritma.
-- Benchmark menggunakan graf hingga 10.000 node.
+- Benchmark pengaruh jumlah node (`V`) dan jumlah konsumen (`K`) dengan median
+  7 ulangan pada 5 graf ber-seed; pengukuran cepat dibatch agar presisi timer.
 
 ## Hambatan Dinamis
 
@@ -36,10 +44,12 @@ Hambatan disimpan saat menekan Save (selama ukuran peta tidak berubah). Jika uku
 
 ## Struktur File
 
-- `algoritma.js` — Min-Heap, Dijkstra per konsumen, Dijkstra multi-source, dan pengecekan hasil.
+- `algoritma.js` — Min-Heap, Dijkstra array, Dijkstra binary heap, Dijkstra multi-source (ekstensi), dan pengecekan hasil.
 - `script.js` — pembuat peta serta utilitas graf dan pemilihan resto/konsumen.
 - `peta.js` — render SVG peta, jalan, blok kota, rute, pin, dan hambatan.
 - `app.js` — UI, animasi, interaksi hambatan, dan benchmark.
+- `tes-ekuivalensi.js` — tes Node untuk membandingkan hasil kedua algoritma
+  pada 100 graf acak, termasuk kasus hambatan.
 
 ## Teknologi
 

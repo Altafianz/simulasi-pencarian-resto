@@ -76,15 +76,15 @@
             <div class="aksi-kepala">
               <span class="aksi-nomor">01</span>
               <div>
-                <h3>Algoritma awal</h3>
-                <p>Dijkstra per konsumen</p>
+                <h3>Dijkstra array</h3>
+                <p>Pilih minimum dengan scan array</p>
               </div>
             </div>
             <button
               id="playAwal"
               class="tombol-play"
               type="button"
-              aria-label="Putar simulasi algoritma awal"
+              aria-label="Putar simulasi Dijkstra array"
             >
               <span class="segitiga" aria-hidden="true"></span>
             </button>
@@ -94,15 +94,15 @@
             <div class="aksi-kepala">
               <span class="aksi-nomor aksi-nomor-opt">02</span>
               <div>
-                <h3>Setelah dioptimisasi</h3>
-                <p>Dijkstra multi-source</p>
+                <h3>Dijkstra binary heap</h3>
+                <p>Pilih minimum dengan heap</p>
               </div>
             </div>
             <button
               id="playOpt"
               class="tombol-play tombol-play-opt"
               type="button"
-              aria-label="Putar simulasi setelah optimisasi"
+              aria-label="Putar simulasi Dijkstra binary heap"
             >
               <span class="segitiga" aria-hidden="true"></span>
             </button>
@@ -160,12 +160,12 @@
             <p class="eyebrow">Dijkstra · Pencarian Fasilitas Terdekat</p>
             <h1>Simulasi Resto Terdekat</h1>
             <p class="subjudul">
-              Bandingkan Dijkstra per konsumen dengan multi-source Dijkstra pada
+              Bandingkan Dijkstra array O(V²) dengan Dijkstra binary heap pada
               peta kota yang sama. Tutup jalan atau persimpangan untuk melihat
               rute berubah secara langsung.
             </p>
           </div>
-          <span class="pill-info">Multi-source</span>
+          <span class="pill-info">Binary heap</span>
         </header>
 
         <section class="kartu-peta" aria-label="Peta simulasi">
@@ -247,8 +247,8 @@
         <article class="kotak-benchmark kotak-awal">
           <div class="benchmark-kepala">
             <div>
-              <h3>Algoritma awal</h3>
-              <p>Dijkstra per konsumen</p>
+              <h3>Dijkstra array (O(V²))</h3>
+              <p>Pilih minimum dengan scan array</p>
             </div>
             <span class="badge-bench">K×</span>
           </div>
@@ -262,7 +262,7 @@
             </div>
             <div class="benchmark-baris baris-formula">
               <span>Kompleksitas waktu</span>
-              <b>O(K × (V + E) log V)</b>
+              <b>O(K × V²)</b>
             </div>
             <div class="benchmark-baris baris-formula">
               <span>Kompleksitas ruang</span>
@@ -286,10 +286,10 @@
         <article class="kotak-benchmark kotak-opt">
           <div class="benchmark-kepala">
             <div>
-              <h3>Setelah dioptimisasi</h3>
-              <p>Dijkstra multi-source</p>
+              <h3>Dijkstra binary heap</h3>
+              <p>Pilih minimum dengan binary heap</p>
             </div>
-            <span class="badge-bench">1×</span>
+            <span class="badge-bench">K×</span>
           </div>
 
           <div class="benchmark-isi">
@@ -299,7 +299,7 @@
             </div>
             <div class="benchmark-baris baris-formula">
               <span>Kompleksitas waktu</span>
-              <b>O((V + E) log V + K)</b>
+              <b>O(K × (V + E) log V)</b>
             </div>
             <div class="benchmark-baris baris-formula">
               <span>Kompleksitas ruang</span>
@@ -321,22 +321,25 @@
         </article>
 
         <p class="catatan-ruang">
-          Keduanya memakai ruang bantu O(V + E). Multi-source menambah array
-          asal, sedangkan versi awal memakai penanda per putaran. Saat ada
-          hambatan, V dan E aktif mengecil sehingga rumus tetap berlaku.
+          Keduanya memakai ruang bantu O(V + E). Versi array memakai array dist,
+          selesai, dan parent; versi heap menambah heap berisi pasangan
+          jarak-node. Saat ada hambatan, V dan E aktif mengecil sehingga rumus
+          tetap berlaku.
         </p>
 
         <p id="banding">Jalankan kedua simulasi untuk melihat perbandingan.</p>
 
         <div class="benchmark-bawah">
           <details class="benchmark-besar">
-            <summary>Benchmark graf besar (10.000 node)</summary>
+            <summary>Benchmark pengaruh V dan K</summary>
             <button id="bench" type="button">Jalankan benchmark</button>
             <div id="out">Belum dijalankan.</div>
           </details>
 
           <p class="catatan-kaki">
-            Benchmark diukur di browser. Animasi tidak dihitung.
+            Benchmark diukur di browser. Animasi tidak dihitung. Setiap angka
+            adalah median 7 ulangan pada 5 graf ber-seed; pengukuran cepat
+            dibatch agar presisi timer.
           </p>
         </div>
       </aside>

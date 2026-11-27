@@ -1,16 +1,15 @@
 // ============================================================================
 // IMPLEMENTASI ALGORITMA DIJKSTRA
 //
-// File ini khusus berisi:
-//   1. Min-Heap sebagai priority queue.
-//   2. Dijkstra per konsumen (algoritma awal).
-//   3. Dijkstra multi-source (algoritma optimisasi).
-//   4. Pembanding hasil kedua algoritma.
+// Algoritma awal:
+//   Dijkstra array klasik. Node berjarak minimum dipilih dengan scan linear
+//   seluruh array, O(V) per pengambilan. Total O(K * V^2).
 //
-// Pembuatan peta, pemilihan resto/konsumen, render SVG, dan UI berada di file
-// lain. Kedua algoritma menerima objek `peta` yang sudah jadi.
+// Algoritma optimisasi:
+//   Dijkstra dengan binary min-heap. Pemilihan minimum memakai heap,
+//   O(log V) per operasi. Total O(K * (V + E) log V).
 //
-// Hambatan dinamis:
+// Keduanya mendukung hambatan dinamis:
 //   - hambatanSisi : Set berisi kunci jalan "u-v" yang ditutup.
 //   - hambatanNode : Set berisi nomor persimpangan yang ditutup.
 // Hambatan hanya menyaring edge/node saat relaksasi, jadi graf asli tidak
@@ -83,11 +82,116 @@ const SISI_KOSONG = new Set();
 const NODE_KOSONG = new Set();
 
 // ============================================================================
-// 2. VERSI SEBELUM: Dijkstra per konsumen
-//    Untuk tiap konsumen: jalankan Dijkstra dari konsumen itu, dan berhenti
-//    begitu resto pertama keluar dari priority queue.
+// 2. ALGORITMA AWAL: Dijkstra array
+//    Pilih node berjarak minimum dengan scan linear seluruh array.
 // ============================================================================
 function dijkstraPerKonsumen(
+  peta,
+  penandaResto,
+  daftarKonsumen,
+  hambatanSisi = null,
+  hambatanNode = null,
+) {
+  const V = peta.V;
+  const sisiTutup = hambatanSisi || SISI_KOSONG;
+  const nodeTutup = hambatanNode || NODE_KOSONG;
+  const adaHambatan = sisiTutup.size > 0 || nodeTutup.size > 0;
+  const dist = new Float64Array(V);
+  const selesai = new Uint8Array(V);
+  const parent = new Int32Array(V);
+
+  const hasil = [];
+  let nodeDiproses = 0;
+  let cekTetangga = 0;
+  let scanMin = 0;
+
+  for (const konsumen of daftarKonsumen) {
+    // Konsumen yang persimpangannya ditutup tidak mungkin punya rute.
+    if (adaHambatan && nodeTutup.has(konsumen)) {
+      hasil.push({ resto: -1, jarak: Infinity, rute: [] });
+      continue;
+    }
+
+    dist.fill(Infinity);
+    selesai.fill(0);
+    parent.fill(-1);
+    dist[konsumen] = 0;
+
+    let restoDitemukan = -1;
+
+    while (true) {
+      // Pilih node belum selesai dengan dist terkecil memakai scan linear.
+      let u = -1;
+      let jarakTerbaik = Infinity;
+      for (let i = 0; i < V; i++) {
+        scanMin++;
+        if (!selesai[i] && dist[i] < jarakTerbaik) {
+          jarakTerbaik = dist[i];
+          u = i;
+        }
+      }
+
+      if (u < 0) break;
+
+      // Persimpangan yang ditutup tidak diproses.
+      if (adaHambatan && nodeTutup.has(u)) {
+        selesai[u] = 1;
+        continue;
+      }
+
+      selesai[u] = 1;
+      nodeDiproses++;
+
+      // EARLY EXIT: resto pertama yang dipilih = resto terdekat
+      if (penandaResto[u]) {
+        restoDitemukan = u;
+        break;
+      }
+
+      for (const [v, bobot] of peta.adj[u]) {
+        // lewati persimpangan atau jalan yang sedang ditutup
+        if (adaHambatan && (nodeTutup.has(v) || sisiTutup.has(kunciSisi(u, v))))
+          continue;
+        cekTetangga++;
+
+        const jarakBaru = jarakTerbaik + bobot;
+        if (!selesai[v] && jarakBaru < dist[v]) {
+          dist[v] = jarakBaru;
+          parent[v] = u;
+        }
+      }
+    }
+
+    // susun rute resto -> konsumen dari array parent
+    const rute = [];
+    if (restoDitemukan >= 0) {
+      for (let c = restoDitemukan; c !== -1; c = parent[c]) {
+        rute.push(c);
+      }
+    }
+
+    hasil.push({
+      resto: restoDitemukan,
+      jarak: restoDitemukan < 0 ? Infinity : dist[restoDitemukan],
+      rute: rute,
+    });
+  }
+
+  return {
+    hasil,
+    nodeDiproses,
+    cekTetangga,
+    jumlahDijkstra: daftarKonsumen.length,
+    scanMin,
+  };
+}
+
+// ============================================================================
+// 3. ALGORITMA OPTIMISASI: Dijkstra binary heap
+//    Sama seperti Dijkstra per konsumen, tetapi pemilihan minimum memakai
+//    Heap. Entri usang dibuang dengan lazy deletion.
+// ============================================================================
+function dijkstraOptimisasi(
   peta,
   penandaResto,
   daftarKonsumen,
@@ -105,6 +209,7 @@ function dijkstraPerKonsumen(
   const hasil = [];
   let nodeDiproses = 0;
   let cekTetangga = 0;
+  let popHeap = 0;
   let putaran = 0;
 
   for (const konsumen of daftarKonsumen) {
@@ -120,6 +225,7 @@ function dijkstraPerKonsumen(
 
     while (heap.size > 0) {
       const [jarak, u] = heap.pop();
+      popHeap++;
 
       // entri usang (sudah ada jarak yang lebih baik), lewati
       if (jarak > dist[u]) continue;
@@ -172,13 +278,25 @@ function dijkstraPerKonsumen(
     nodeDiproses,
     cekTetangga,
     jumlahDijkstra: daftarKonsumen.length,
+    popHeap,
   };
 }
 
 // ============================================================================
-// 3. VERSI SESUDAH: Dijkstra multi-source
-//    Semua resto dimasukkan ke heap dengan jarak 0, lalu Dijkstra dijalankan
-//    sekali sampai selesai. Tiap node mencatat resto asalnya (asal[]).
+// 4. PENGECEKAN: apakah jarak tiap konsumen sama di kedua versi?
+//    Yang dibandingkan JARAKNYA, bukan nomor restonya, karena dua resto yang
+//    berjarak sama boleh terpilih berbeda dan keduanya tetap benar.
+// ============================================================================
+function hasilSama(a, b) {
+  return a.hasil.every((h, i) => {
+    const selisih = Math.abs(h.jarak - b.hasil[i].jarak);
+    return h.jarak === b.hasil[i].jarak || selisih < 1e-9;
+  });
+}
+
+// ============================================================================
+// 5. EKSTENSI KHUSUS KASUS: Dijkstra multi-source
+//    Tidak dipakai UI. Disimpan untuk eksperimen/benchmark lain.
 // ============================================================================
 function dijkstraMultiSource(
   peta,
@@ -250,16 +368,4 @@ function dijkstraMultiSource(
   });
 
   return { hasil, nodeDiproses, cekTetangga, jumlahDijkstra: 1 };
-}
-
-// ============================================================================
-// 4. PENGECEKAN: apakah jarak tiap konsumen sama di kedua versi?
-//    Yang dibandingkan JARAKNYA, bukan nomor restonya, karena dua resto yang
-//    berjarak sama boleh terpilih berbeda dan keduanya tetap benar.
-// ============================================================================
-function hasilSama(a, b) {
-  return a.hasil.every((h, i) => {
-    const selisih = Math.abs(h.jarak - b.hasil[i].jarak);
-    return h.jarak === b.hasil[i].jarak || selisih < 1e-9;
-  });
 }

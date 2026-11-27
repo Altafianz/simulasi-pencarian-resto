@@ -19,13 +19,27 @@
 //    adj[u] = daftar tetangga u, berisi pasangan [tetangga, bobot].
 // ============================================================================
 
+// PRNG mulberry32: menghasilkan urutan acak yang sama untuk seed yang sama.
+// Dipakai benchmark agar perbandingan kedua algoritma memakai graf identik.
+function buatAcakBerSeed(seed) {
+  let a = seed >>> 0;
+
+  return function acak() {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 // Pilih beberapa baris/kolom yang akan dijadikan jalan arteri panjang.
-function pilihGarisUtama(n, jumlah) {
+function pilihGarisUtama(n, jumlah, acak = Math.random) {
   const hasil = [];
   const langkah = n / (jumlah + 1);
 
   for (let j = 1; j <= jumlah; j++) {
-    let pos = Math.round(j * langkah + (Math.random() - 0.5) * langkah * 0.5);
+    let pos = Math.round(j * langkah + (acak() - 0.5) * langkah * 0.5);
     pos = Math.max(1, Math.min(n - 2, pos));
     if (!hasil.includes(pos)) hasil.push(pos);
   }
@@ -33,7 +47,7 @@ function pilihGarisUtama(n, jumlah) {
   return hasil;
 }
 
-function buatPeta(n) {
+function buatPeta(n, acak = Math.random) {
   const V = n * n;
   const ukuranSel = 1000 / n;
   const x = new Array(V);
@@ -51,8 +65,8 @@ function buatPeta(n) {
       const lengkungY =
         Math.cos((baris + 1) * 0.19 + (kolom + 1) * 0.57) * 0.09 +
         Math.sin((baris + 1) * 0.43 + (kolom + 1) * 0.11) * 0.05;
-      const geserX = (Math.random() - 0.5) * 0.44;
-      const geserY = (Math.random() - 0.5) * 0.44;
+      const geserX = (acak() - 0.5) * 0.44;
+      const geserY = (acak() - 0.5) * 0.44;
 
       x[i] = jepit(
         (kolom + 0.5 + geserX + lengkungX) * ukuranSel,
@@ -83,22 +97,22 @@ function buatPeta(n) {
 
   // Beberapa baris/kolom dibuat arteri panjang, seperti jalan utama.
   const jumlahArteri = Math.max(2, Math.round(n / 6));
-  const barisArteri = pilihGarisUtama(n, jumlahArteri);
-  const kolomArteri = pilihGarisUtama(n, jumlahArteri);
+  const barisArteri = pilihGarisUtama(n, jumlahArteri, acak);
+  const kolomArteri = pilihGarisUtama(n, jumlahArteri, acak);
   const setBarisArteri = new Set(barisArteri);
   const setKolomArteri = new Set(kolomArteri);
   const arteri = new Set();
 
   for (const baris of barisArteri) {
-    const mulai = Math.floor(Math.random() * Math.max(1, n * 0.16));
-    const akhir = n - 1 - Math.floor(Math.random() * Math.max(1, n * 0.16));
+    const mulai = Math.floor(acak() * Math.max(1, n * 0.16));
+    const akhir = n - 1 - Math.floor(acak() * Math.max(1, n * 0.16));
     for (let kolom = mulai; kolom < akhir; kolom++) {
       arteri.add(kunciSisi(baris * n + kolom, baris * n + kolom + 1));
     }
   }
   for (const kolom of kolomArteri) {
-    const mulai = Math.floor(Math.random() * Math.max(1, n * 0.16));
-    const akhir = n - 1 - Math.floor(Math.random() * Math.max(1, n * 0.16));
+    const mulai = Math.floor(acak() * Math.max(1, n * 0.16));
+    const akhir = n - 1 - Math.floor(acak() * Math.max(1, n * 0.16));
     for (let baris = mulai; baris < akhir; baris++) {
       arteri.add(kunciSisi(baris * n + kolom, (baris + 1) * n + kolom));
     }
@@ -108,7 +122,7 @@ function buatPeta(n) {
   for (const sisi of kandidat) {
     const kunci = kunciSisi(sisi.u, sisi.v);
     sisi.arteri = arteri.has(kunci);
-    sisi.bobot = sisi.arteri ? Math.random() * 0.05 : Math.random();
+    sisi.bobot = sisi.arteri ? acak() * 0.05 : acak();
   }
   kandidat.sort((a, b) => a.bobot - b.bobot);
 
@@ -220,7 +234,7 @@ function buatPeta(n) {
 // ============================================================================
 
 // Pilih k node acak (boleh mengecualikan node tertentu)
-function pilihAcak(V, k, dikecualikan) {
+function pilihAcak(V, k, dikecualikan, acak = Math.random) {
   const kandidat = [];
   for (let i = 0; i < V; i++) {
     if (!dikecualikan || !dikecualikan[i]) kandidat.push(i);
@@ -228,7 +242,7 @@ function pilihAcak(V, k, dikecualikan) {
 
   const jumlah = Math.min(k, kandidat.length);
   for (let i = 0; i < jumlah; i++) {
-    const j = i + Math.floor(Math.random() * (kandidat.length - i));
+    const j = i + Math.floor(acak() * (kandidat.length - i));
     [kandidat[i], kandidat[j]] = [kandidat[j], kandidat[i]];
   }
   return kandidat.slice(0, jumlah);
